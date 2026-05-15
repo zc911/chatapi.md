@@ -104,4 +104,8 @@ footer {
   color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--border);
 }
 
+.scenario-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=number]:hover { border-color: var(--accent); }
+input[type=number]:focus { border-color: var(--accent); outline: none; }
+
 html { scroll-behavior: smooth; }

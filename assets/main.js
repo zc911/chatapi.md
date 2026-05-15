@@ -98,6 +98,7 @@ function renderResults(ranked) {
 async function renderHistoryChart() {
   const historyData = await fetch(API_HISTORY_URL).then(r => r.json()).catch(() => []);
   if (!historyData.length) return;
+  if (typeof Chart === 'undefined') return;
 
   new Chart(document.getElementById('history-chart'), {
     type: 'line',
@@ -156,8 +157,11 @@ function renderCompareTable(updatedAt) {
   `).join('');
 
   if (updatedAt) {
-    document.getElementById('compare-updated').textContent =
-      `Last updated: ${new Date(updatedAt).toLocaleDateString()}`;
+    const d = new Date(updatedAt);
+    if (!isNaN(d)) {
+      document.getElementById('compare-updated').textContent =
+        `Last updated: ${d.toLocaleDateString()}`;
+    }
   }
 }
 
