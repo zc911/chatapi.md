@@ -1,0 +1,11 @@
+[
+  { "model": "GPT-4", "provider": "OpenAI", "points": [ { "date": "2023-03-15", "inputPer1M": 30.00, "outputPer1M": 60.00 }, { "date": "2023-11-07", "inputPer1M": 10.00, "outputPer1M": 30.00 }, { "date": "2024-06-01", "inputPer1M": 10.00, "outputPer1M": 30.00 } ] },
+  { "model": "GPT-4o", "provider": "OpenAI", "points": [ { "date": "2024-05-13", "inputPer1M": 5.00, "outputPer1M": 15.00 }, { "date": "2024-10-01", "inputPer1M": 2.50, "outputPer1M": 10.00 }, { "date": "2026-05-15", "inputPer1M": 2.50, "outputPer1M": 10.00 } ] },
+  { "model": "GPT-4o-mini", "provider": "OpenAI", "points": [ { "date": "2024-07-18", "inputPer1M": 0.15, "outputPer1M": 0.60 }, { "date": "2026-05-15", "inputPer1M": 0.15, "outputPer1M": 0.60 } ] },
+  { "model": "Claude 3 Opus", "provider": "Anthropic", "points": [ { "date": "2024-03-04", "inputPer1M": 15.00, "outputPer1M": 75.00 }, { "date": "2026-05-15", "inputPer1M": 15.00, "outputPer1M": 75.00 } ] },
+  { "model": "Claude 3.5 Sonnet", "provider": "Anthropic", "points": [ { "date": "2024-06-20", "inputPer1M": 3.00, "outputPer1M": 15.00 }, { "date": "2025-06-01", "inputPer1M": 3.00, "outputPer1M": 15.00 } ] },
+  { "model": "Claude 4 Sonnet", "provider": "Anthropic", "points": [ { "date": "2025-06-01", "inputPer1M": 2.50, "outputPer1M": 12.50 }, { "date": "2026-05-15", "inputPer1M": 2.50, "outputPer1M": 12.50 } ] },
+  { "model": "Gemini 1.5 Pro", "provider": "Google", "points": [ { "date": "2024-02-15", "inputPer1M": 3.50, "outputPer1M": 10.50 }, { "date": "2024-08-01", "inputPer1M": 1.25, "outputPer1M": 5.00 } ] },
+  { "model": "Gemini 2.0 Flash", "provider": "Google", "points": [ { "date": "2025-01-15", "inputPer1M": 0.075, "outputPer1M": 0.30 }, { "date": "2026-05-15", "inputPer1M": 0.075, "outputPer1M": 0.30 } ] },
+  { "model": "DeepSeek V3", "provider": "DeepSeek", "points": [ { "date": "2025-01-20", "inputPer1M": 0.14, "outputPer1M": 0.28 }, { "date": "2026-05-15", "inputPer1M": 0.14, "outputPer1M": 0.28 } ] }
+]

@@ -1,0 +1,19 @@
+[
+  { "provider": "OpenAI",    "model": "GPT-4o",           "vision": true,  "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "OpenAI",    "model": "GPT-4o-mini",      "vision": true,  "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "OpenAI",    "model": "o1",               "vision": true,  "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "OpenAI",    "model": "o3-mini",          "vision": true,  "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "Anthropic", "model": "Claude 4 Sonnet",  "vision": true,  "functionCalling": true,  "openAICompatible": false },
+  { "provider": "Anthropic", "model": "Claude 4 Opus",    "vision": true,  "functionCalling": true,  "openAICompatible": false },
+  { "provider": "Anthropic", "model": "Claude 3.5 Sonnet","vision": true,  "functionCalling": true,  "openAICompatible": false },
+  { "provider": "Anthropic", "model": "Claude 3 Opus",    "vision": true,  "functionCalling": true,  "openAICompatible": false },
+  { "provider": "Google",    "model": "Gemini 2.0 Flash", "vision": true,  "functionCalling": true,  "openAICompatible": false },
+  { "provider": "Google",    "model": "Gemini 2.0 Pro",   "vision": true,  "functionCalling": true,  "openAICompatible": false },
+  { "provider": "DeepSeek",  "model": "DeepSeek V3",      "vision": false, "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "DeepSeek",  "model": "DeepSeek R1",      "vision": false, "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "Alibaba",   "model": "Qwen-2.5 72B",     "vision": false, "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "Alibaba",   "model": "Qwen-Max",         "vision": true,  "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "Mistral",   "model": "Mistral Large 2",  "vision": false, "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "Mistral",   "model": "Codestral 2501",   "vision": false, "functionCalling": true,  "openAICompatible": true  },
+  { "provider": "xAI",       "model": "Grok-2",           "vision": true,  "functionCalling": true,  "openAICompatible": true  }
+]
