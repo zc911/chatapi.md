@@ -82,33 +82,74 @@
 
 ## 3. 数据架构
 
+### 存储层
+
+| 数据 | 存储方式 | 更新方式 |
+|------|---------|---------|
+| 当前模型定价 | Cloudflare KV（key: `prices:current`） | Worker Cron 自动更新 |
+| 历史价格序列 | Cloudflare KV（key: `prices:history`） | Worker Cron 追加写入 |
+| 场景参数 | 静态文件 `data/scenarios.json` | 手动维护（场景几乎不变） |
+
+前端通过 Worker API 读取定价数据：
+- `GET /api/prices` → 返回 `prices:current`
+- `GET /api/history` → 返回 `prices:history`
+
+### 自动价格更新：Cloudflare Worker Cron
+
+**触发频率：** 每天 02:00 UTC
+
+**执行流程：**
+1. 遍历硬编码的 7 个提供商定价页面
+2. `fetch()` 抓取 HTML
+3. 调用 Claude API（Haiku，成本低）传入 HTML，提取结构化价格数据
+4. 校验返回的 JSON 格式是否符合 schema
+5. 与 KV 中现有数据对比
+6. 若有变化：更新 `prices:current`，向 `prices:history` 追加新数据点
+7. 可选：价格变动时通过 webhook 发送通知
+
+**目标页面：**
+- OpenAI：`platform.openai.com/docs/pricing`
+- Anthropic：`anthropic.com/pricing`
+- Google：`ai.google.dev/pricing`
+- DeepSeek：`platform.deepseek.com/api-docs`
+- Alibaba/Qwen：`bailian.console.aliyun.com`
+- Mistral：`mistral.ai/products/la-plateforme`
+- xAI：`x.ai/api`
+
+**Claude 提取 Prompt 结构：**
 ```
-data/
-  models.json      # 当前各模型定价与特性（手动维护）
-  history.json     # 历史价格时间序列（只追加，不修改）
-  scenarios.json   # 12 个场景的 token 参数估算
+从以下 HTML 中提取 LLM API 定价信息，返回 JSON 数组，
+每项包含 model、inputPer1M、outputPer1M 字段（数字，单位美元）。
+如果无法确定某字段，设为 null。只返回 JSON，不要解释。
+
+HTML:
+{html_content}
 ```
 
-### models.json 结构
+### 数据结构（KV 中存储的格式）
+
+**prices:current**
 ```json
-[
-  {
-    "provider": "OpenAI",
-    "model": "GPT-4o",
-    "inputPer1M": 2.50,
-    "outputPer1M": 10.00,
-    "contextK": 128,
-    "vision": true,
-    "functionCalling": true,
-    "streaming": true,
-    "jsonMode": true,
-    "openAICompatible": true,
-    "updatedAt": "2026-05-15"
-  }
-]
+{
+  "updatedAt": "2026-05-15T02:00:00Z",
+  "models": [
+    {
+      "provider": "OpenAI",
+      "model": "GPT-4o",
+      "inputPer1M": 2.50,
+      "outputPer1M": 10.00,
+      "contextK": 128,
+      "vision": true,
+      "functionCalling": true,
+      "streaming": true,
+      "jsonMode": true,
+      "openAICompatible": true
+    }
+  ]
+}
 ```
 
-### history.json 结构
+**prices:history**
 ```json
 [
   {
@@ -116,14 +157,14 @@ data/
     "provider": "OpenAI",
     "points": [
       { "date": "2023-03-01", "inputPer1M": 30.00, "outputPer1M": 60.00 },
-      { "date": "2023-07-01", "inputPer1M": 30.00, "outputPer1M": 60.00 },
-      { "date": "2024-01-01", "inputPer1M": 10.00, "outputPer1M": 30.00 }
+      { "date": "2024-01-01", "inputPer1M": 10.00, "outputPer1M": 30.00 },
+      { "date": "2025-05-01", "inputPer1M": 2.50, "outputPer1M": 10.00 }
     ]
   }
 ]
 ```
 
-### scenarios.json 结构
+**data/scenarios.json（静态文件）**
 ```json
 [
   {
@@ -148,10 +189,13 @@ data/
 |----|------|------|
 | 前端 | HTML + CSS + Vanilla JS | 保持现有技术栈，无框架 |
 | 图表 | Chart.js（CDN） | 渲染历史趋势折线图 |
-| 部署 | Cloudflare Pages | 静态托管，自动部署 |
-| 数据更新 | 手动编辑 JSON + git push | 触发 Cloudflare 自动重新部署 |
+| 静态托管 | Cloudflare Pages | git push 自动部署 |
+| 价格 API | Cloudflare Workers | 提供 `/api/prices` 和 `/api/history` 端点 |
+| 数据存储 | Cloudflare KV | 存储当前定价与历史序列 |
+| 价格抓取 | Workers Cron Trigger（每日） | 定时触发抓取 + AI 解析 |
+| AI 解析 | Claude Haiku API | 从 HTML 中提取结构化定价数据，成本极低 |
 
-无后端、无数据库、无用户账号体系。
+无用户账号体系，无自建数据库，全部基于 Cloudflare 生态。
 
 ---
 
@@ -176,10 +220,11 @@ data/
 - 月成本排行计算
 - 历史价格趋势图（Chart.js）
 - 完整对比表（从现有代码迁移）
+- Cloudflare Worker：`/api/prices` 和 `/api/history` 端点
+- Cloudflare Worker Cron：每日自动抓取 + Claude Haiku 解析定价
 - 响应式设计
 
 **不包含（后续迭代）：**
 - 可分享的计算结果 URL
 - 用户保存历史记录
-- 自动爬取定价数据
 - 多语言
