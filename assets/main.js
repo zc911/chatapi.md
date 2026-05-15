@@ -1,71 +1,164 @@
-// Smooth scroll for anchor links
-document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-    anchor.addEventListener('click', function (e) {
-        e.preventDefault();
-        const target = document.querySelector(this.getAttribute('href'));
-        if (target) {
-            target.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
-            });
-        }
-    });
-});
+import { calculateMonthlyCost, rankModelsByScenario } from './calculator.js';
 
-// Tab switching for code examples
-document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', function () {
-        const provider = this.dataset.provider;
-        const tabGroup = this.closest('.code-tabs');
-        
-        // Update active tab
-        tabGroup.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-        
-        // Show corresponding code block
-        const codeBlocks = this.closest('section').querySelectorAll('.code-block');
-        codeBlocks.forEach(block => {
-            if (block.dataset.provider === provider) {
-                block.style.display = 'block';
-            } else {
-                block.style.display = 'none';
-            }
-        });
-    });
-});
+const SCENARIOS_URL = '/data/scenarios.json';
+const FEATURES_URL  = '/data/model-features.json';
+const API_PRICES_URL = '/api/prices';
+const API_HISTORY_URL = '/api/history';
 
-// Copy button functionality
-document.querySelectorAll('.copy-btn').forEach(btn => {
-    btn.addEventListener('click', async function () {
-        const codeBlock = this.closest('.code-block');
-        const code = codeBlock.querySelector('code').textContent;
-        
-        try {
-            await navigator.clipboard.writeText(code);
-            const originalText = this.textContent;
-            this.textContent = 'Copied!';
-            this.classList.add('copied');
-            
-            setTimeout(() => {
-                this.textContent = originalText;
-                this.classList.remove('copied');
-            }, 2000);
-        } catch (err) {
-            console.error('Failed to copy:', err);
-            this.textContent = 'Failed!';
-            setTimeout(() => {
-                this.textContent = 'Copy';
-            }, 2000);
-        }
-    });
-});
+const CHART_COLORS = [
+  '#4e9eff','#ff6b6b','#51cf66','#fcc419',
+  '#cc5de8','#ff922b','#20c997','#74c0fc','#f06595',
+];
 
-// Initialize: show first tab content on page load
-document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.code-tabs').forEach(tabGroup => {
-        const firstBtn = tabGroup.querySelector('.tab-btn');
-        if (firstBtn) {
-            firstBtn.click();
-        }
-    });
-});
+let scenarios = [];
+let models = [];
+let selectedScenario = null;
+
+async function init() {
+  const [scenariosData, pricesData, featuresData] = await Promise.all([
+    fetch(SCENARIOS_URL).then(r => r.json()).catch(() => []),
+    fetch(API_PRICES_URL).then(r => r.json()).catch(() => ({ models: [] })),
+    fetch(FEATURES_URL).then(r => r.json()).catch(() => []),
+  ]);
+  scenarios = scenariosData;
+
+  // Merge pricing (from KV) with capability flags (from static file)
+  models = (pricesData.models ?? []).map(m => {
+    const features = featuresData.find(
+      f => f.provider === m.provider && f.model === m.model
+    ) ?? {};
+    return { ...features, ...m };
+  });
+
+  renderScenarioGrid();
+  renderHistoryChart();
+  renderCompareTable(pricesData.updatedAt);
+
+  document.getElementById('volume-number').addEventListener('input', updateResults);
+}
+
+function renderScenarioGrid() {
+  const grid = document.getElementById('scenario-grid');
+  grid.innerHTML = scenarios.map(s => `
+    <button class="scenario-card" data-id="${s.id}" role="listitem">${s.label}</button>
+  `).join('');
+  grid.addEventListener('click', e => {
+    const btn = e.target.closest('.scenario-card');
+    if (btn) selectScenario(btn.dataset.id);
+  });
+}
+
+function selectScenario(id) {
+  selectedScenario = scenarios.find(s => s.id === id);
+  if (!selectedScenario) return;
+
+  document.querySelectorAll('.scenario-card').forEach(b =>
+    b.classList.toggle('active', b.dataset.id === id)
+  );
+
+  document.getElementById('calculator-body').hidden = false;
+  document.getElementById('scenario-description').textContent = selectedScenario.description;
+  document.getElementById('volume-unit').textContent = selectedScenario.unit;
+  document.getElementById('volume-number').value = selectedScenario.defaultVolume;
+
+  updateResults();
+}
+
+function updateResults() {
+  if (!selectedScenario) return;
+  const volume = parseInt(document.getElementById('volume-number').value, 10);
+  if (isNaN(volume) || volume <= 0) return;
+
+  const eligible = selectedScenario.requiresVision
+    ? models.filter(m => m.vision)
+    : models;
+
+  renderResults(rankModelsByScenario(selectedScenario, volume, eligible));
+}
+
+function renderResults(ranked) {
+  const list = document.getElementById('results-list');
+  if (ranked.length === 0) {
+    list.innerHTML = '<p class="empty">No pricing data loaded yet.</p>';
+    return;
+  }
+  list.innerHTML = ranked.map((item, i) => `
+    <div class="result-row ${i === 0 ? 'cheapest' : ''}">
+      <span class="result-rank">#${i + 1}</span>
+      <span class="result-provider">${item.model.provider}</span>
+      <span class="result-model">${item.model.model}</span>
+      <span class="result-cost">$${item.cost.toFixed(2)}/mo</span>
+      ${item.savingsVsMax > 0
+        ? `<span class="result-savings">${item.savingsVsMax.toFixed(0)}% cheaper</span>`
+        : '<span class="result-savings most-expensive">most expensive</span>'}
+    </div>
+  `).join('');
+}
+
+async function renderHistoryChart() {
+  const historyData = await fetch(API_HISTORY_URL).then(r => r.json()).catch(() => []);
+  if (!historyData.length) return;
+
+  new Chart(document.getElementById('history-chart'), {
+    type: 'line',
+    data: {
+      datasets: historyData.map((entry, i) => ({
+        label: `${entry.model} (${entry.provider})`,
+        data: entry.points.map(p => ({ x: p.date, y: p.inputPer1M })),
+        borderColor: CHART_COLORS[i % CHART_COLORS.length],
+        backgroundColor: 'transparent',
+        tension: 0.3,
+        pointRadius: 4,
+      })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#8b949e', boxWidth: 12 } },
+        tooltip: {
+          callbacks: { label: ctx => `${ctx.dataset.label}: $${ctx.parsed.y}/1M tokens` },
+        },
+      },
+      scales: {
+        x: {
+          type: 'time',
+          time: { unit: 'month' },
+          ticks: { color: '#8b949e' },
+          grid: { color: '#30363d' },
+        },
+        y: {
+          title: { display: true, text: '$ / 1M input tokens', color: '#8b949e' },
+          ticks: { color: '#8b949e', callback: v => `$${v}` },
+          grid: { color: '#30363d' },
+        },
+      },
+    },
+  });
+}
+
+function renderCompareTable(updatedAt) {
+  const tbody = document.getElementById('compare-tbody');
+  if (!models.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">No data loaded.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = models.map(m => `
+    <tr>
+      <td>${m.provider}</td>
+      <td>${m.model}</td>
+      <td>$${m.inputPer1M}</td>
+      <td>$${m.outputPer1M}</td>
+      <td>${m.vision ? '✓' : '—'}</td>
+      <td>${m.functionCalling ? '✓' : '—'}</td>
+      <td>${m.openAICompatible ? '✓' : '—'}</td>
+    </tr>
+  `).join('');
+
+  if (updatedAt) {
+    document.getElementById('compare-updated').textContent =
+      `Last updated: ${new Date(updatedAt).toLocaleDateString()}`;
+  }
+}
+
+init();
